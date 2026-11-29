@@ -5223,6 +5223,10 @@ push_nba_to_github <- function() {
     message("  DRY RUN - skipping GitHub push and link rotation. Output left at NBA/propbetiq_nba.json")
     return(invisible(NULL))
   }
+  if (nzchar(Sys.getenv("PROPBETIQ_PUBLIC_OFF"))) {
+    message("  Public GitHub Pages publishing is off (PROPBETIQ_PUBLIC_OFF). The workflow publishes NBA/propbetiq_nba.json to Prop Bites instead.")
+    return(invisible(NULL))
+  }
   
   # GitHub Actions supplies GH_PUSH_TOKEN; local runs fall back to the token file
   github_token <- Sys.getenv("GH_PUSH_TOKEN")
