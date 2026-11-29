@@ -33,6 +33,8 @@ jobs:
       VROOM_CONNECTION_SIZE: '262144'
       TZ: America/Los_Angeles
       PROPBETIQ_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      # Set to '1' once the sheets live only on Prop Bites (private). Leave '' while the public pages still run.
+      PROPBETIQ_PUBLIC_OFF: ''
 
     steps:
       - uses: actions/checkout@v4
@@ -114,8 +116,31 @@ jobs:
           path: NBA/propbetiq_nba.json
           retention-days: 7
 
-      - name: Check the site was actually updated
+      - name: Publish NBA data to Prop Bites (private repo)
         if: ${{ !inputs.dry_run }}
+        env:
+          BITES_TOKEN: ${{ secrets.BITES_REPO_TOKEN }}
+        run: |
+          test -s NBA/propbetiq_nba.json || { echo "::error::NBA/propbetiq_nba.json is missing or empty"; exit 1; }
+          test -n "$BITES_TOKEN" || { echo "::error::Missing BITES_REPO_TOKEN secret"; exit 1; }
+          git clone --quiet --depth 1 "https://x-access-token:${BITES_TOKEN}@github.com/backironanalytics/propbetiq-bites.git" /tmp/bites
+          mkdir -p /tmp/bites/propbetiq-bites/public/pro
+          cp NBA/propbetiq_nba.json /tmp/bites/propbetiq-bites/public/pro/propbetiq_nba.json
+          cd /tmp/bites
+          git config user.name "propbetiq-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add propbetiq-bites/public/pro/propbetiq_nba.json
+          if git diff --cached --quiet; then echo "NBA data unchanged"; exit 0; fi
+          git commit --quiet -m "NBA sheet data $(date +%F)"
+          for i in 1 2 3 4 5; do
+            if git push --quiet origin HEAD:main; then echo "Published NBA data to Prop Bites"; exit 0; fi
+            echo "Push attempt $i failed; retrying"; sleep $((i*10))
+            git fetch --quiet --depth 1 origin main && git rebase --quiet origin/main
+          done
+          echo "::error::Could not publish NBA data to propbetiq-bites after 5 tries"; exit 1
+
+      - name: Check the site was actually updated
+        if: ${{ !inputs.dry_run && env.PROPBETIQ_PUBLIC_OFF == '' }}
         run: |
           git fetch --quiet origin main
           if ! git log origin/main --since="8 hours ago" --grep="PropBetIQ NBA update" --oneline | grep -q .; then
@@ -124,7 +149,7 @@ jobs:
           fi
 
       - name: Save rotated links and open a reminder issue
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && env.PROPBETIQ_PUBLIC_OFF == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
