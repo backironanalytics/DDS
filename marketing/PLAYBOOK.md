@@ -18,7 +18,7 @@ All four formats are NBA during the NBA season. Players in the Saturday watchlis
 ## Brand and content rules (non-negotiable)
 
 - **Data, not picks.** Never say "lock", "hammer", "free pick" or tell people what to bet. Phrase as "worth a look", "the data says", "keep an eye on". End graphics with "not betting advice".
-- **Every number must be verified.** Game results come from the site data (`NBA/propbetiq_nba-*.json`). Shot locations come from ESPN play-by-play via `tools/nba_data.py`. If a number can't be verified, cut it.
+- **Every number must be verified.** Game results come from the site data (`marketing/data/propbetiq_nba.json`). Shot locations come from ESPN play-by-play via `tools/nba_data.py`. If a number can't be verified, cut it.
 - **Lines must be real and readable.**
   - Only show lines a sportsbook actually posted. Never show an averaged line (e.g. "23.4") or a range as a bet (e.g. "OVER 19.5-23.5").
   - Hit rates grade each game against **that game's own closing line**. Say so on the graphic ("each game vs that night's line").
@@ -31,7 +31,7 @@ All four formats are NBA during the NBA season. Players in the Saturday watchlis
 
 ## Data
 
-- Site data: `NBA/propbetiq_nba-*.json` (meta.generated_at should be < ~30h old; note it in the delivery if stale). `players[nba_id].games[]` has date, opp, loc, season (2027 = 2026-27), pts, reb, ast, fg3m, stl, blk, h1_*, q1_*.
+- Site data: `marketing/data/propbetiq_nba.json` (meta.generated_at should be < ~30h old; note it in the delivery if stale). `players[nba_id].games[]` has date, opp, loc, season (2027 = 2026-27), pts, reb, ast, fg3m, stl, blk, h1_*, q1_*.
 - Shots: `tools/nba_data.py` (`NBA(repo).find(name)` then `.pbp(2027, espn_id)`) gives every shot with `coordinate_x_raw`, `coordinate_y_raw` (rim at x=25, y=0; feet), `scoring_play`, `score_value`. League zone averages: compute from the same pbp file (rim <4ft, paint <14ft, mid, 3 = corner |x-25|>=21.9 & y<=8.8 or distance >=23.7).
 - Closing lines: fetch the player's Covers page with WebFetch, `https://www.covers.com/sport/basketball/nba/players/<id>/<slug>` (find the URL by web search "covers <player name> props"). Each prop section has a 10-game log: date, opponent, result (o/u), closing line (odds). Ask WebFetch for the full table for each prop you need (points, rebounds, assists, 3-pointers made, steals and blocks, points and rebounds...).
   - **Cross-check every result against the site data** (points/rebounds/assists/threes for that date). If a row doesn't match, drop that player.

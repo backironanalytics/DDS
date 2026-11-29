@@ -1,7 +1,7 @@
 """PropBetIQ marketing data helper (NBA).
 
 Sources (all reachable from a cloud session):
-  - PropBetIQ site data:   <repo>/NBA/propbetiq_nba-*.json   (game logs + Q1/H1/Q3 splits, NBA player IDs)
+  - PropBetIQ site data:   <repo>/marketing/data/propbetiq_nba.json   (game logs + Q1/H1/Q3 splits, NBA player IDs)
   - ESPN -> NBA id map:    <repo>/data/nba_id_map.csv
   - Shot locations / pbp:  sportsdataverse ESPN play-by-play CSV on GitHub releases
   - Jersey numbers/teams:  sportsdataverse ESPN player box CSV on GitHub releases
@@ -54,8 +54,8 @@ def season_label(y): return f"{y-1}-{str(y)[-2:]}"
 
 class NBA:
     def __init__(self, repo):
-        f = sorted(glob.glob(os.path.join(repo, "NBA", "propbetiq_nba-*.json")))
-        if not f: sys.exit("No NBA/propbetiq_nba-*.json in repo")
+        f = sorted(glob.glob(os.path.join(repo, "marketing", "data", "propbetiq_nba.json"))) or sorted(glob.glob(os.path.join(repo, "NBA", "propbetiq_nba-*.json")))
+        if not f: sys.exit("No marketing/data/propbetiq_nba.json in repo")
         self.site = json.load(open(f[-1])); self.players = self.site["players"]
         self.e2n, self.n2e = {}, {}
         mp = os.path.join(repo, "data", "nba_id_map.csv")

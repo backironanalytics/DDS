@@ -7,7 +7,7 @@ are excluded by dropping that player; ranks use rounded (1 decimal) values so eq
 """
 import json,glob,sys,datetime as dt
 repo,focus,out=sys.argv[1],sys.argv[2],sys.argv[3]
-d=json.load(open(sorted(glob.glob(f'{repo}/NBA/propbetiq_nba-*.json'))[-1]));cur=int(d['meta']['current_season_year'])
+d=json.load(open((sorted(glob.glob(f'{repo}/marketing/data/propbetiq_nba.json'))+sorted(glob.glob(f'{repo}/NBA/propbetiq_nba-*.json')))[0]));cur=int(d['meta']['current_season_year'])
 rows={};last=''
 for p in d['players'].values():
     g=[x for x in p['games'] if x['season']==cur and x['season_type']=='regular']
