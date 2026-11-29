@@ -5360,7 +5360,9 @@ tryCatch({
   )
   
   # ── Get current slug info from rotation state ──────────────────────────────
-  slug_info <- tryCatch({
+  slug_info <- if (nzchar(Sys.getenv("PROPBETIQ_PUBLIC_OFF"))) {
+    "## Where the data went\n\nPublic sheets are off. The data is published to PropBetIQ Pro (https://propbetiq-bites.pages.dev/pro/) and to marketing/data/propbetiq_nba.json for the Instagram posts.\n"
+  } else tryCatch({
     state <- load_slug_state()
     if (!is.null(state$nba_starter$slug)) {
       starter_slug <- as.character(unlist(state$nba_starter$slug))[1]
