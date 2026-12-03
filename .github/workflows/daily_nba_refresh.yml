@@ -2,7 +2,11 @@ name: NBA nightly refresh
 
 on:
   schedule:
-    # GitHub cron is UTC: daily 11:41 UTC = 4:41am Pacific (3:41am after DST ends)
+    # GitHub cron is UTC, and GitHub often starts scheduled runs hours late.
+    # Main run:   08:17 UTC = 12:17am Pacific (1:17am during daylight time)
+    # Backup run: 11:41 UTC =  3:41am Pacific (4:41am during daylight time).
+    # The backup checks first and stops in seconds if today's data is already out.
+    - cron: '17 8 * * *'
     - cron: '41 11 * * *'
   workflow_dispatch:   # adds a "Run workflow" button for manual runs
     inputs:
@@ -20,7 +24,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.fresh.outputs.run }}
+    steps:
+      - name: Skip if today's data is already published
+        id: fresh
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "Manual run: always runs."; exit 0; fi
+          today=$(TZ=America/Los_Angeles date +%F)
+          gen=$(curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/marketing/data/propbetiq_nba.json?t=$(date +%s)" \
+                | python3 -c "import json,sys,datetime,zoneinfo; g=json.load(sys.stdin)['meta']['generated_at']; print(datetime.datetime.fromisoformat(g.replace('Z','+00:00')).astimezone(zoneinfo.ZoneInfo('America/Los_Angeles')).date())" || echo none)
+          echo "Today (Pacific): $today. Latest data: $gen."
+          if [ "$gen" = "$today" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "Today's data is already published. Skipping this run."
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
   refresh:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
