@@ -1093,8 +1093,10 @@ iwalk(results_combined, function(df, metric_name) {
 normalize_name <- function(x) {
   x |>
     stringi::stri_trans_general("Latin-ASCII") |>  # Dončić → Doncic
-    stringr::str_squish() |>                        # remove extra whitespace
-    stringr::str_to_lower()                         # case insensitive
+    stringr::str_to_lower() |>                      # case insensitive
+    stringr::str_replace_all("[.'\u2019]", "") |>  # "Jr." = "Jr", "L.J." = "LJ", curly apostrophes
+    stringr::str_replace_all("\\b(jr|sr|ii|iii|iv)\\b", "") |>  # box score "Bobby Portis Jr." = play-by-play "Bobby Portis"
+    stringr::str_squish()                           # remove extra whitespace
 }
 
 # ── Add normalized join key to both tables ────────────────────────────────────
@@ -1104,6 +1106,17 @@ playerdata <- playerdata |>
 play_play <- play_play |>
   mutate(scorer_key = normalize_name(scorer), assister_key = normalize_name(assister), 
          rebounder_key= normalize_name(rebounder))
+
+# ── Name-match check: box-score players with no play-by-play match get zero quarter splits ──
+tryCatch({
+  pbp_keys <- unique(c(play_play$scorer_key, play_play$assister_key, play_play$rebounder_key))
+  pbp_start <- suppressWarnings(min(as.Date(play_play$game_date), na.rm = TRUE))
+  unmatched <- playerdata |> dplyr::filter(as.Date(dateGame) >= pbp_start) |>
+    dplyr::distinct(name_key, namePlayer) |>
+    dplyr::filter(!name_key %in% pbp_keys)
+  message("Box-score names with no play-by-play match (", nrow(unmatched), "): ",
+          paste(sort(unmatched$namePlayer), collapse = ", "))
+}, error = function(e) message("Name-match check skipped: ", conditionMessage(e)))
 
 next_game_players <- all_rosters_raw |>
   filter(team_abbreviation %in% next_game_date_teams) |>
