@@ -341,7 +341,10 @@ nba_rosters <- function(playerdata) {
         espn_id           = as.character(a$id),
         ESPN_PLAYER       = if (is.null(a$displayName)) NA_character_ else a$displayName,
         POSITION          = if (is.null(a$position$abbreviation)) NA_character_ else a$position$abbreviation,
-        team_abbreviation = abbr
+        team_abbreviation = abbr,
+        # Years in the NBA as ESPN lists them (0 = rookie). Used for the rookie tag, so veterans who
+        # missed all of last season (injury, overseas) aren't mistaken for rookies.
+        EXPERIENCE        = if (is.null(a$experience$years)) NA_real_ else as.numeric(a$experience$years)
       )
     }))
   }))
@@ -354,7 +357,8 @@ nba_rosters <- function(playerdata) {
         dplyr::distinct(idPlayer, .keep_all = TRUE) |>
         dplyr::left_join(teams_tbl |> dplyr::select(slugTeam, tid = idTeam), by = "slugTeam") |>
         dplyr::transmute(PLAYER = namePlayer, PLAYER_ID = idPlayer, POSITION = NA_character_,
-                         team_abbreviation = slugTeam, team_id = as.character(tid))
+                         team_abbreviation = slugTeam, team_id = as.character(tid),
+                         EXPERIENCE = NA_real_)
     )
   }
 
@@ -374,7 +378,7 @@ nba_rosters <- function(playerdata) {
     dplyr::left_join(teams_tbl |> dplyr::select(slugTeam, idTeam),
                      by = c("team_abbreviation" = "slugTeam")) |>
     dplyr::transmute(PLAYER, PLAYER_ID, POSITION, team_abbreviation,
-                     team_id = as.character(idTeam))
+                     team_id = as.character(idTeam), EXPERIENCE)
 
   message("  Rosters: ", nrow(out), " players on ", dplyr::n_distinct(out$team_abbreviation), " teams")
   out

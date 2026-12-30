@@ -571,7 +571,10 @@ message("Hit rate calculations will reference season: ", current_season, " (year
 # ── Rookie + team-change detection ────────────────────────────────────────────
 # ══════════════════════════════════════════════════════════════════════════════
 
-# Rookie: player_id present in current-season data but NOT in prior season
+# Rookie: ESPN's years-of-experience on the current roster (0 = rookie) when we have it.
+# Otherwise (player not on a roster, or ESPN left it out): present in current-season data but NOT in
+# prior season. The experience check matters for veterans who missed all of last season
+# (e.g. Lillard, Irving, Haliburton in 2025-26), who would otherwise be tagged as rookies.
 prior_player_ids <- unique(playerdata_prior$idPlayer)
 prior_player_ids <- prior_player_ids[!is.na(prior_player_ids)]
 
@@ -584,10 +587,27 @@ prior_teams <- playerdata_prior %>%
   select(idPlayer, prior_team = slugTeam)
 
 # Player status lookup — one row per player with rookie + team-change flags
+roster_experience <- all_rosters_raw %>%
+  transmute(idPlayer = as.numeric(PLAYER_ID),
+            roster_exp = if ("EXPERIENCE" %in% names(all_rosters_raw)) as.numeric(EXPERIENCE) else NA_real_) %>%
+  filter(!is.na(idPlayer)) %>%
+  distinct(idPlayer, .keep_all = TRUE)
+
+# Headshots: players with an official NBA ID use the NBA headshot (the Pro page builds that URL from
+# the ID). Players still on their ESPN ID (not in data/nba_id_map.csv yet: rookies, and veterans who
+# missed last season) get ESPN's headshot instead, which is keyed by the same ESPN ID.
+nba_ids_known <- suppressWarnings(as.numeric(.nba_id_map()$nba_id))
+
 player_status <- playerdata %>%
   distinct(idPlayer) %>%
   left_join(prior_teams, by = "idPlayer") %>%
-  mutate(is_rookie = !(idPlayer %in% prior_player_ids))
+  left_join(roster_experience, by = "idPlayer") %>%
+  mutate(
+    is_rookie = dplyr::if_else(!is.na(roster_exp), roster_exp == 0, !(idPlayer %in% prior_player_ids)),
+    headshot  = dplyr::if_else(idPlayer %in% nba_ids_known, NA_character_,
+                               paste0("https://a.espncdn.com/i/headshots/nba/players/full/", idPlayer, ".png"))
+  ) %>%
+  select(-roster_exp)
 
 message("✓ Rookie/team-change detection complete: ",
         sum(player_status$is_rookie, na.rm = TRUE), " rookies identified")
@@ -5186,6 +5206,7 @@ build_nba_json_export <- function() {
         position = NULL,
         is_rookie = if (isTRUE(players_nested$is_rookie[[i]])) TRUE else FALSE,
         team_change_note = if (!is.na(players_nested$team_change_note[[i]])) players_nested$team_change_note[[i]] else "",
+        headshot = if (!is.na(players_nested$headshot[[i]])) players_nested$headshot[[i]] else "",
         games = players_nested$games[[i]]
       )
     }),
